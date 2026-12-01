@@ -15,8 +15,10 @@ const DefaultBaseURL = "https://api.envelope.mx/v1"
 
 // Event types (the event catalog).
 const (
-	// A message was accepted for sending. It is stored, so it will be sent even if the mail-server is briefly unavailable.
+	// A message was accepted for sending. It is stored, so it will be sent even if the mail-server is briefly unavailable. A scheduled one carries send_at.
 	EventMessageQueued = "message.queued"
+	// A scheduled message was cancelled before it was sent.
+	EventMessageCanceled = "message.canceled"
 	// The mail-server accepted the message for delivery.
 	EventMessageSent = "message.sent"
 	// The recipient's server accepted the message.
@@ -31,8 +33,10 @@ const (
 	EventMessageComplained = "message.complained"
 	// The message was not sent because a recipient is on the suppression list.
 	EventMessageSuppressed = "message.suppressed"
-	// A recipient opened the message (only when open tracking is on).
+	// A recipient opened the message (only when open tracking is on; an Envelope reader only if they allowed you read receipts).
 	EventMessageOpened = "message.opened"
+	// A recipient followed a link in the message (only when click tracking is on; data.url is the link).
+	EventMessageClicked = "message.clicked"
 	// A message arrived in one of your inboxes.
 	EventMessageReceived = "message.received"
 	// A label was added to a message.
@@ -193,6 +197,15 @@ type Attachment struct {
 	Filename      string `json:"filename,omitempty"`
 }
 
+// AutoReply is a schema of the API.
+type AutoReply struct {
+	Enabled  bool   `json:"enabled,omitempty"`
+	EndsAt   string `json:"endsAt,omitempty"`
+	StartsAt string `json:"startsAt,omitempty"`
+	Subject  string `json:"subject,omitempty"`
+	Text     string `json:"text,omitempty"`
+}
+
 // AutomationAction is a schema of the API.
 type AutomationAction struct {
 	EndpointID string   `json:"endpointId,omitempty"`
@@ -214,6 +227,44 @@ type AutomationInput struct {
 	Trigger     string             `json:"trigger,omitempty"`
 }
 
+// BatchError is a schema of the API.
+type BatchError struct {
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
+	Status  int64  `json:"status,omitempty"`
+}
+
+// BatchItem is a schema of the API.
+type BatchItem struct {
+	Error  *BatchError `json:"error,omitempty"`
+	Index  int64       `json:"index,omitempty"`
+	Result *SendResult `json:"result,omitempty"`
+}
+
+// BatchMessage is a schema of the API.
+type BatchMessage struct {
+	Attachments    []Attachment      `json:"attachments,omitempty"`
+	Bcc            []string          `json:"bcc,omitempty"`
+	Cc             []string          `json:"cc,omitempty"`
+	From           string            `json:"from,omitempty"`
+	FromName       string            `json:"fromName,omitempty"`
+	Headers        map[string]string `json:"headers,omitempty"`
+	HTML           string            `json:"html,omitempty"`
+	IdempotencyKey string            `json:"idempotencyKey,omitempty"`
+	InReplyTo      string            `json:"inReplyTo,omitempty"`
+	Locale         string            `json:"locale,omitempty"`
+	SendAt         string            `json:"sendAt,omitempty"`
+	Signature      bool              `json:"signature,omitempty"`
+	Subject        string            `json:"subject,omitempty"`
+	TemplateID     string            `json:"templateId,omitempty"`
+	Text           string            `json:"text,omitempty"`
+	ThreadID       string            `json:"threadId,omitempty"`
+	To             []string          `json:"to,omitempty"`
+	TrackClicks    bool              `json:"trackClicks,omitempty"`
+	TrackOpens     bool              `json:"trackOpens,omitempty"`
+	Variables      map[string]any    `json:"variables,omitempty"`
+}
+
 // BodyView is a schema of the API.
 type BodyView struct {
 	Attachments     []ParsedAttachment `json:"attachments,omitempty"`
@@ -231,6 +282,7 @@ type BodyView struct {
 	To              []string           `json:"to,omitempty"`
 	TrackersBlocked []TrackerBlock     `json:"trackersBlocked,omitempty"`
 	Truncated       bool               `json:"truncated,omitempty"`
+	Trust           *TrustView         `json:"trust,omitempty"`
 	Unsubscribe     string             `json:"unsubscribe,omitempty"`
 }
 
@@ -394,6 +446,21 @@ type FolderView struct {
 	Unread    int64  `json:"unread,omitempty"`
 }
 
+// Forwarding is a schema of the API.
+type Forwarding struct {
+	State string `json:"state,omitempty"`
+	To    string `json:"to,omitempty"`
+}
+
+// InboxSettings is a schema of the API.
+type InboxSettings struct {
+	AutoReply     *AutoReply  `json:"autoReply,omitempty"`
+	Forwarding    *Forwarding `json:"forwarding,omitempty"`
+	MailboxID     string      `json:"mailboxId,omitempty"`
+	SignatureHTML string      `json:"signatureHtml,omitempty"`
+	SignatureText string      `json:"signatureText,omitempty"`
+}
+
 // InboxView is a schema of the API.
 type InboxView struct {
 	Address     string `json:"address,omitempty"`
@@ -429,6 +496,7 @@ type IndexRow struct {
 	SpamScore       float64 `json:"spamScore,omitempty"`
 	Starred         bool    `json:"starred,omitempty"`
 	Subject         string  `json:"subject,omitempty"`
+	SurfacedAt      string  `json:"surfacedAt,omitempty"`
 	Tag             string  `json:"tag,omitempty"`
 	ThreadID        string  `json:"threadId,omitempty"`
 	To              any     `json:"to,omitempty"`
@@ -538,6 +606,7 @@ type ReadReceiptPrefRow struct {
 // RenderedTemplate is a schema of the API.
 type RenderedTemplate struct {
 	HTML    string   `json:"html,omitempty"`
+	Locale  string   `json:"locale,omitempty"`
 	Missing []string `json:"missing,omitempty"`
 	Subject string   `json:"subject,omitempty"`
 	Text    string   `json:"text,omitempty"`
@@ -553,6 +622,7 @@ type ReplayResult struct {
 type SendResult struct {
 	ID         string   `json:"id,omitempty"`
 	Recipients []string `json:"recipients,omitempty"`
+	SendAt     string   `json:"sendAt,omitempty"`
 	Status     string   `json:"status,omitempty"`
 	Suppressed []string `json:"suppressed,omitempty"`
 	ThreadID   string   `json:"threadId,omitempty"`
@@ -569,6 +639,13 @@ type SuppressionRow struct {
 	WorkspaceID string `json:"workspaceId,omitempty"`
 }
 
+// TemplateLocale is a schema of the API.
+type TemplateLocale struct {
+	HTML    string `json:"html,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	Text    string `json:"text,omitempty"`
+}
+
 // TemplateVariable is a schema of the API.
 type TemplateVariable struct {
 	Description string `json:"description,omitempty"`
@@ -579,29 +656,31 @@ type TemplateVariable struct {
 
 // TemplateVersionView is a schema of the API.
 type TemplateVersionView struct {
-	CreatedAt  string             `json:"createdAt,omitempty"`
-	CreatedBy  string             `json:"createdBy,omitempty"`
-	HTML       string             `json:"html,omitempty"`
-	Subject    string             `json:"subject,omitempty"`
-	TemplateID string             `json:"templateId,omitempty"`
-	Text       string             `json:"text,omitempty"`
-	Variables  []TemplateVariable `json:"variables,omitempty"`
-	Version    int64              `json:"version,omitempty"`
+	CreatedAt  string                    `json:"createdAt,omitempty"`
+	CreatedBy  string                    `json:"createdBy,omitempty"`
+	HTML       string                    `json:"html,omitempty"`
+	Locales    map[string]TemplateLocale `json:"locales,omitempty"`
+	Subject    string                    `json:"subject,omitempty"`
+	TemplateID string                    `json:"templateId,omitempty"`
+	Text       string                    `json:"text,omitempty"`
+	Variables  []TemplateVariable        `json:"variables,omitempty"`
+	Version    int64                     `json:"version,omitempty"`
 }
 
 // TemplateView is a schema of the API.
 type TemplateView struct {
-	CreatedAt      string             `json:"createdAt,omitempty"`
-	CurrentVersion int64              `json:"currentVersion,omitempty"`
-	HTML           string             `json:"html,omitempty"`
-	ID             string             `json:"id,omitempty"`
-	Name           string             `json:"name,omitempty"`
-	Status         string             `json:"status,omitempty"`
-	Subject        string             `json:"subject,omitempty"`
-	Text           string             `json:"text,omitempty"`
-	UpdatedAt      string             `json:"updatedAt,omitempty"`
-	Variables      []TemplateVariable `json:"variables,omitempty"`
-	VariablesUsed  []string           `json:"variablesUsed,omitempty"`
+	CreatedAt      string                    `json:"createdAt,omitempty"`
+	CurrentVersion int64                     `json:"currentVersion,omitempty"`
+	HTML           string                    `json:"html,omitempty"`
+	ID             string                    `json:"id,omitempty"`
+	Locales        map[string]TemplateLocale `json:"locales,omitempty"`
+	Name           string                    `json:"name,omitempty"`
+	Status         string                    `json:"status,omitempty"`
+	Subject        string                    `json:"subject,omitempty"`
+	Text           string                    `json:"text,omitempty"`
+	UpdatedAt      string                    `json:"updatedAt,omitempty"`
+	Variables      []TemplateVariable        `json:"variables,omitempty"`
+	VariablesUsed  []string                  `json:"variablesUsed,omitempty"`
 }
 
 // ThreadView is a schema of the API.
@@ -637,6 +716,14 @@ type TrackerEventRow struct {
 	SenderDomain  string `json:"senderDomain,omitempty"`
 	TrackerDomain string `json:"trackerDomain,omitempty"`
 	TrackerType   string `json:"trackerType,omitempty"`
+}
+
+// TrustView is a schema of the API.
+type TrustView struct {
+	Domain        string `json:"domain,omitempty"`
+	International bool   `json:"international,omitempty"`
+	LooksLike     string `json:"looksLike,omitempty"`
+	Verified      bool   `json:"verified,omitempty"`
 }
 
 // UsernameStatus is a schema of the API.
@@ -1551,6 +1638,7 @@ func (s *InboxService) Get(ctx context.Context, id string) (*IndexRow, error) {
 type InboxUpdateRequest struct {
 	Folder      string   `json:"folder,omitempty"`
 	Labels      []string `json:"labels,omitempty"`
+	ResurfaceAt string   `json:"resurfaceAt,omitempty"`
 	Seen        *bool    `json:"seen,omitempty"`
 	Starred     *bool    `json:"starred,omitempty"`
 	TriageState string   `json:"triageState,omitempty"`
@@ -1600,6 +1688,14 @@ func (s *InboxService) Body(ctx context.Context, id string, params *InboxBodyPar
 		return nil, err
 	}
 	return &out, nil
+}
+
+// Raw calls GET /inbox/{id}/raw. Download the original message (.eml) The message exactly as stored (RFC 5322), served as a message/rfc822 download.
+func (s *InboxService) Raw(ctx context.Context, id string) (any, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out any
+	err := s.t.do(ctx, "GET", "/inbox/"+url.PathEscape(id)+"/raw", q, h, nil, false, &out, nil)
+	return out, err
 }
 
 // InboxesService is the API's inboxes operations.
@@ -1690,6 +1786,34 @@ func (s *InboxesService) Delete(ctx context.Context, id string) (*InboxView, err
 	q, h := url.Values{}, map[string]string{}
 	var out InboxView
 	if err := s.t.do(ctx, "DELETE", "/inboxes/"+url.PathEscape(id), q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetSetting calls GET /inboxes/{id}/settings. Get an inbox's settings
+func (s *InboxesService) GetSetting(ctx context.Context, id string) (*InboxSettings, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out InboxSettings
+	if err := s.t.do(ctx, "GET", "/inboxes/"+url.PathEscape(id)+"/settings", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// InboxesUpdateSettingRequest is the body of Inboxes.UpdateSetting.
+type InboxesUpdateSettingRequest struct {
+	AutoReply     *AutoReply `json:"autoReply,omitempty"`
+	ForwardTo     string     `json:"forwardTo,omitempty"`
+	SignatureHTML string     `json:"signatureHtml,omitempty"`
+	SignatureText string     `json:"signatureText,omitempty"`
+}
+
+// UpdateSetting calls PUT /inboxes/{id}/settings. Change an inbox's settings The signature is added to every send from the inbox (text and HTML) unless the send passes signature: false. The auto-reply answers each sender at most once every 4 days, and never mailing lists, automatic mail or unauthenticated senders (RFC 3834). forwardTo emails that address a confirmation link; forwarding starts once it is followed, resending each message from th…
+func (s *InboxesService) UpdateSetting(ctx context.Context, id string, body *InboxesUpdateSettingRequest) (*InboxSettings, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out InboxSettings
+	if err := s.t.do(ctx, "PUT", "/inboxes/"+url.PathEscape(id)+"/settings", q, h, body, false, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -2023,12 +2147,17 @@ type MessagesSendRequest struct {
 	Headers     map[string]string `json:"headers,omitempty"`
 	HTML        string            `json:"html,omitempty"`
 	InReplyTo   string            `json:"inReplyTo,omitempty"`
+	Locale      string            `json:"locale,omitempty"`
 	MailboxID   string            `json:"mailboxId,omitempty"`
+	SendAt      string            `json:"sendAt,omitempty"`
+	Signature   *bool             `json:"signature,omitempty"`
 	Subject     string            `json:"subject,omitempty"`
 	TemplateID  string            `json:"templateId,omitempty"`
 	Text        string            `json:"text,omitempty"`
 	ThreadID    string            `json:"threadId,omitempty"`
 	To          []string          `json:"to,omitempty"`
+	TrackClicks *bool             `json:"trackClicks,omitempty"`
+	TrackOpens  *bool             `json:"trackOpens,omitempty"`
 	Variables   map[string]any    `json:"variables,omitempty"`
 }
 
@@ -2037,7 +2166,7 @@ type MessagesSendParams struct {
 	IdempotencyKey string
 }
 
-// Send calls POST /messages. Send a message Accepted (202) once durably queued; delivery is asynchronous — follow it with GET /messages/{id}/trace or webhooks. Send an Idempotency-Key header to make retries safe (24 h; reuse with a different body is 409). Use templateId + variables instead of subject/text/html to render a template.
+// Send calls POST /messages. Send a message Accepted (202) once durably queued; delivery is asynchronous — follow it with GET /messages/{id}/trace or webhooks. Send an Idempotency-Key header to make retries safe (24 h; reuse with a different body is 409). Use templateId + variables instead of subject/text/html to render a template. Set sendAt (a minute to 30 days ahead) to schedule it; POST /messages/{id}/cancel stops it…
 func (s *MessagesService) Send(ctx context.Context, body *MessagesSendRequest, params *MessagesSendParams) (*SendResult, error) {
 	q, h := url.Values{}, map[string]string{}
 	if params != nil {
@@ -2050,6 +2179,19 @@ func (s *MessagesService) Send(ctx context.Context, body *MessagesSendRequest, p
 		return nil, err
 	}
 	return &out, nil
+}
+
+// MessagesSendBatchRequest is the body of Messages.SendBatch.
+type MessagesSendBatchRequest struct {
+	Messages []BatchMessage `json:"messages,omitempty"`
+}
+
+// SendBatch calls POST /messages/batch. Send up to 100 messages Each message is sent on its own, as POST /messages would (an idempotencyKey per message makes retries safe): the answer (207) lists, in order, each one's result or error.
+func (s *MessagesService) SendBatch(ctx context.Context, body *MessagesSendBatchRequest) ([]BatchItem, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out []BatchItem
+	err := s.t.do(ctx, "POST", "/messages/batch", q, h, body, false, &out, nil)
+	return out, err
 }
 
 // MessagesBulkRequest is the body of Messages.Bulk.
@@ -2094,6 +2236,14 @@ func (s *MessagesService) PatchMessage(ctx context.Context, id string, body *Mes
 	q, h := url.Values{}, map[string]string{}
 	var out []IndexRow
 	err := s.t.do(ctx, "PATCH", "/messages/"+url.PathEscape(id), q, h, body, false, &out, nil)
+	return out, err
+}
+
+// Cancel calls POST /messages/{id}/cancel. Cancel a scheduled message Stops a message sent with sendAt before it goes; 409 once it is on its way.
+func (s *MessagesService) Cancel(ctx context.Context, id string) (map[string]any, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out map[string]any
+	err := s.t.do(ctx, "POST", "/messages/"+url.PathEscape(id)+"/cancel", q, h, nil, false, &out, nil)
 	return out, err
 }
 
@@ -2877,14 +3027,15 @@ func (s *TemplatesService) List(ctx context.Context, params *TemplatesListParams
 
 // TemplatesCreateRequest is the body of Templates.Create.
 type TemplatesCreateRequest struct {
-	HTML      string             `json:"html,omitempty"`
-	Name      string             `json:"name,omitempty"`
-	Subject   string             `json:"subject,omitempty"`
-	Text      string             `json:"text,omitempty"`
-	Variables []TemplateVariable `json:"variables,omitempty"`
+	HTML      string                    `json:"html,omitempty"`
+	Locales   map[string]TemplateLocale `json:"locales,omitempty"`
+	Name      string                    `json:"name,omitempty"`
+	Subject   string                    `json:"subject,omitempty"`
+	Text      string                    `json:"text,omitempty"`
+	Variables []TemplateVariable        `json:"variables,omitempty"`
 }
 
-// Create calls POST /templates. Create a template (as a draft) subject, html and text are Handlebars-compatible: {{name}} (HTML-escaped in html), {{{raw}}}, {{#if}}/{{else}}, {{#unless}}, {{#each}} with @index/@key, {{#with}}, {{lookup}}. Partials and custom helpers are refused. `variables` is an optional schema (name, type, required). Publish it before sending with templateId. Scope templates:write.
+// Create calls POST /templates. Create a template (as a draft) subject, html and text are Handlebars-compatible: {{name}} (HTML-escaped in html), {{{raw}}}, {{#if}}/{{else}}, {{#unless}}, {{#each}} with @index/@key, {{#with}}, {{lookup}}. Partials and custom helpers are refused. `variables` is an optional schema (name, type, required). `locales` holds the subject, html and text again per language tag; a send's locale picks th…
 func (s *TemplatesService) Create(ctx context.Context, body *TemplatesCreateRequest) (*TemplateView, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out TemplateView
@@ -2906,11 +3057,12 @@ func (s *TemplatesService) Get(ctx context.Context, id string) (*TemplateView, e
 
 // TemplatesUpdateRequest is the body of Templates.Update.
 type TemplatesUpdateRequest struct {
-	HTML      string             `json:"html,omitempty"`
-	Name      string             `json:"name,omitempty"`
-	Subject   string             `json:"subject,omitempty"`
-	Text      string             `json:"text,omitempty"`
-	Variables []TemplateVariable `json:"variables,omitempty"`
+	HTML      string                    `json:"html,omitempty"`
+	Locales   map[string]TemplateLocale `json:"locales,omitempty"`
+	Name      string                    `json:"name,omitempty"`
+	Subject   string                    `json:"subject,omitempty"`
+	Text      string                    `json:"text,omitempty"`
+	Variables []TemplateVariable        `json:"variables,omitempty"`
 }
 
 // Update calls PATCH /templates/{id}. Change a template's draft (templates:write)
@@ -2946,6 +3098,7 @@ func (s *TemplatesService) Publish(ctx context.Context, id string) (*TemplateVie
 // TemplatesRenderRequest is the body of Templates.Render.
 type TemplatesRenderRequest struct {
 	Draft     *bool          `json:"draft,omitempty"`
+	Locale    string         `json:"locale,omitempty"`
 	Variables map[string]any `json:"variables,omitempty"`
 	Version   *int64         `json:"version,omitempty"`
 }

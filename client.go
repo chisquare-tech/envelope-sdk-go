@@ -25,7 +25,7 @@ import (
 )
 
 // Version is this SDK's version, sent in the User-Agent.
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 // Option configures a Client.
 type Option func(*transport)
