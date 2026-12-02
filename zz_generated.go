@@ -3223,6 +3223,14 @@ func (s *UsageService) Usage(ctx context.Context) (any, error) {
 	return out, err
 }
 
+// EmailUsage calls GET /usage/emails. Email usage
+func (s *UsageService) EmailUsage(ctx context.Context) (any, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out any
+	err := s.t.do(ctx, "GET", "/usage/emails", q, h, nil, false, &out, nil)
+	return out, err
+}
+
 // WebhooksService is the API's webhooks operations.
 type WebhooksService struct{ t *transport }
 
