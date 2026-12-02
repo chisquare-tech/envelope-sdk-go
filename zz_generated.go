@@ -57,6 +57,8 @@ const (
 	EventInboxUpdated = "inbox.updated"
 	// An inbox was deleted.
 	EventInboxDeleted = "inbox.deleted"
+	// Your white-label brand's records verified; sub-accounts' new domains are made under it.
+	EventProjectBrandVerified = "project.brand_verified"
 	// A sub-account was created.
 	EventSubaccountCreated = "subaccount.created"
 	// A sub-account's name, externalId, metadata, notifyEmail or limits changed.
@@ -297,6 +299,21 @@ type BodyView struct {
 	Truncated       bool               `json:"truncated,omitempty"`
 	Trust           *TrustView         `json:"trust,omitempty"`
 	Unsubscribe     string             `json:"unsubscribe,omitempty"`
+}
+
+// BrandView is a schema of the API.
+type BrandView struct {
+	CreatedAt       string      `json:"createdAt,omitempty"`
+	DKIMSelector    string      `json:"dkimSelector,omitempty"`
+	DmarcRua        string      `json:"dmarcRua,omitempty"`
+	Domain          string      `json:"domain,omitempty"`
+	LastCheckedAt   string      `json:"lastCheckedAt,omitempty"`
+	NoticeSender    string      `json:"noticeSender,omitempty"`
+	NoticeTemplates any         `json:"noticeTemplates,omitempty"`
+	Records         []DNSRecord `json:"records,omitempty"`
+	Status          string      `json:"status,omitempty"`
+	UpdatedAt       string      `json:"updatedAt,omitempty"`
+	VerifiedAt      string      `json:"verifiedAt,omitempty"`
 }
 
 // CapturedView is a schema of the API.
@@ -1483,6 +1500,16 @@ func (s *DomainsService) UpdatePolicy(ctx context.Context, id string, body *Doma
 	var out any
 	err := s.t.do(ctx, "PUT", "/domains/"+url.PathEscape(id)+"/policy", q, h, body, false, &out, nil)
 	return out, err
+}
+
+// Reissue calls POST /domains/{id}/records/reissue. Move a sub-account's domain onto your brand For a domain made before your brand verified: its MX, SPF and DMARC records name your brand and a DKIM key under your brand's selector is staged; publish the new records and verify. The old ones keep working until then, and the old key retires a week after the new one signs. Scope domains:write.
+func (s *DomainsService) Reissue(ctx context.Context, id string) (*DomainView, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out DomainView
+	if err := s.t.do(ctx, "POST", "/domains/"+url.PathEscape(id)+"/records/reissue", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // Resume calls POST /domains/{id}/resume. Resume
@@ -2901,6 +2928,26 @@ func (s *ProjectService) Project(ctx context.Context) (any, error) {
 	var out any
 	err := s.t.do(ctx, "GET", "/project", q, h, nil, false, &out, nil)
 	return out, err
+}
+
+// GetBrand calls GET /project/brand. Get, or (POST …/check) check, your brand Your white-label brand: its domain, DKIM selector, DMARC reporting address, notice sender and templates, and the records to publish once under it (mx., spf., imap., smtp., mail., track.). Once they verify (project.brand_verified), your sub-accounts' new domains are made under the brand. It is set in the dashboard (with a fresh authenticator code) and c…
+func (s *ProjectService) GetBrand(ctx context.Context) (*BrandView, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out BrandView
+	if err := s.t.do(ctx, "GET", "/project/brand", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CheckBrand calls POST /project/brand/check. Get, or (POST …/check) check, your brand Your white-label brand: its domain, DKIM selector, DMARC reporting address, notice sender and templates, and the records to publish once under it (mx., spf., imap., smtp., mail., track.). Once they verify (project.brand_verified), your sub-accounts' new domains are made under the brand. It is set in the dashboard (with a fresh authenticator code) and c…
+func (s *ProjectService) CheckBrand(ctx context.Context) (*BrandView, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out BrandView
+	if err := s.t.do(ctx, "POST", "/project/brand/check", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // ListKeys calls GET /project/keys. List keys
