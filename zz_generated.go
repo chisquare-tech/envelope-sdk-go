@@ -57,6 +57,18 @@ const (
 	EventInboxUpdated = "inbox.updated"
 	// An inbox was deleted.
 	EventInboxDeleted = "inbox.deleted"
+	// A sub-account was created.
+	EventSubaccountCreated = "subaccount.created"
+	// A sub-account's name, externalId, metadata, notifyEmail or limits changed.
+	EventSubaccountUpdated = "subaccount.updated"
+	// A sub-account was deleted; its keys were revoked.
+	EventSubaccountDeleted = "subaccount.deleted"
+	// A sub-account was suspended: its domains no longer send or receive. data.reason is business, limit, complaints or bounces.
+	EventSubaccountSuspended = "subaccount.suspended"
+	// A suspended sub-account was resumed.
+	EventSubaccountResumed = "subaccount.resumed"
+	// A sub-account reached one of its limits (data.limit names it); sends or creates past it are refused.
+	EventSubaccountLimitReached = "subaccount.limit_reached"
 	// A domain was added.
 	EventDomainCreated = "domain.created"
 	// A domain's DNS records were verified; it can send and receive.
@@ -155,19 +167,20 @@ const (
 
 // APIKeyRow is a schema of the API.
 type APIKeyRow struct {
-	CreatedAt   string `json:"createdAt,omitempty"`
-	DomainID    string `json:"domainId,omitempty"`
-	ID          string `json:"id,omitempty"`
-	InboxIds    any    `json:"inboxIds,omitempty"`
-	LastUsedAt  string `json:"lastUsedAt,omitempty"`
-	Mode        string `json:"mode,omitempty"`
-	Name        string `json:"name,omitempty"`
-	ParentID    string `json:"parentId,omitempty"`
-	Prefix      string `json:"prefix,omitempty"`
-	RevokedAt   string `json:"revokedAt,omitempty"`
-	Scope       string `json:"scope,omitempty"`
-	Scopes      any    `json:"scopes,omitempty"`
-	WorkspaceID string `json:"workspaceId,omitempty"`
+	CreatedAt    string `json:"createdAt,omitempty"`
+	DomainID     string `json:"domainId,omitempty"`
+	ID           string `json:"id,omitempty"`
+	InboxIds     any    `json:"inboxIds,omitempty"`
+	LastUsedAt   string `json:"lastUsedAt,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	Name         string `json:"name,omitempty"`
+	ParentID     string `json:"parentId,omitempty"`
+	Prefix       string `json:"prefix,omitempty"`
+	RevokedAt    string `json:"revokedAt,omitempty"`
+	Scope        string `json:"scope,omitempty"`
+	Scopes       any    `json:"scopes,omitempty"`
+	SubaccountID string `json:"subaccountId,omitempty"`
+	WorkspaceID  string `json:"workspaceId,omitempty"`
 }
 
 // AliasView is a schema of the API.
@@ -326,20 +339,21 @@ type Condition struct {
 
 // CreatedAPIKey is a schema of the API.
 type CreatedAPIKey struct {
-	CreatedAt   string `json:"createdAt,omitempty"`
-	DomainID    string `json:"domainId,omitempty"`
-	ID          string `json:"id,omitempty"`
-	InboxIds    any    `json:"inboxIds,omitempty"`
-	LastUsedAt  string `json:"lastUsedAt,omitempty"`
-	Mode        string `json:"mode,omitempty"`
-	Name        string `json:"name,omitempty"`
-	ParentID    string `json:"parentId,omitempty"`
-	Prefix      string `json:"prefix,omitempty"`
-	RevokedAt   string `json:"revokedAt,omitempty"`
-	Scope       string `json:"scope,omitempty"`
-	Scopes      any    `json:"scopes,omitempty"`
-	Secret      string `json:"secret,omitempty"`
-	WorkspaceID string `json:"workspaceId,omitempty"`
+	CreatedAt    string `json:"createdAt,omitempty"`
+	DomainID     string `json:"domainId,omitempty"`
+	ID           string `json:"id,omitempty"`
+	InboxIds     any    `json:"inboxIds,omitempty"`
+	LastUsedAt   string `json:"lastUsedAt,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	Name         string `json:"name,omitempty"`
+	ParentID     string `json:"parentId,omitempty"`
+	Prefix       string `json:"prefix,omitempty"`
+	RevokedAt    string `json:"revokedAt,omitempty"`
+	Scope        string `json:"scope,omitempty"`
+	Scopes       any    `json:"scopes,omitempty"`
+	Secret       string `json:"secret,omitempty"`
+	SubaccountID string `json:"subaccountId,omitempty"`
+	WorkspaceID  string `json:"workspaceId,omitempty"`
 }
 
 // CreatedClientCredential is a schema of the API.
@@ -400,6 +414,7 @@ type DomainView struct {
 	Region           string      `json:"region,omitempty"`
 	SendingReady     bool        `json:"sendingReady,omitempty"`
 	Status           string      `json:"status,omitempty"`
+	SubaccountID     string      `json:"subaccountId,omitempty"`
 	SuspendedAt      string      `json:"suspendedAt,omitempty"`
 	VerifiedAt       string      `json:"verifiedAt,omitempty"`
 	WorkspaceID      string      `json:"workspaceId,omitempty"`
@@ -423,6 +438,7 @@ type EventRow struct {
 	Source       string `json:"source,omitempty"`
 	SourceRef    string `json:"sourceRef,omitempty"`
 	Status       string `json:"status,omitempty"`
+	SubaccountID string `json:"subaccountId,omitempty"`
 	Type         string `json:"type,omitempty"`
 	WorkspaceID  string `json:"workspaceId,omitempty"`
 }
@@ -628,6 +644,43 @@ type SendResult struct {
 	ThreadID   string   `json:"threadId,omitempty"`
 }
 
+// SubaccountRow is a schema of the API.
+type SubaccountRow struct {
+	CreatedAt       string `json:"createdAt,omitempty"`
+	DailyMessages   int64  `json:"dailyMessages,omitempty"`
+	ExternalID      string `json:"externalId,omitempty"`
+	ID              string `json:"id,omitempty"`
+	MaxDomains      int64  `json:"maxDomains,omitempty"`
+	MaxMailboxes    int64  `json:"maxMailboxes,omitempty"`
+	Metadata        any    `json:"metadata,omitempty"`
+	MonthlyMessages int64  `json:"monthlyMessages,omitempty"`
+	Name            string `json:"name,omitempty"`
+	NotifyEmail     string `json:"notifyEmail,omitempty"`
+	Status          string `json:"status,omitempty"`
+	SuspendReason   string `json:"suspendReason,omitempty"`
+	UpdatedAt       string `json:"updatedAt,omitempty"`
+}
+
+// SubaccountUsage is a schema of the API.
+type SubaccountUsage struct {
+	Days         []SubaccountUsageDay `json:"days,omitempty"`
+	Domains      int64                `json:"domains,omitempty"`
+	Emails       int64                `json:"emails,omitempty"`
+	ExternalID   string               `json:"externalId,omitempty"`
+	Mailboxes    int64                `json:"mailboxes,omitempty"`
+	Month        string               `json:"month,omitempty"`
+	Received     int64                `json:"received,omitempty"`
+	Sent         int64                `json:"sent,omitempty"`
+	SubaccountID string               `json:"subaccountId,omitempty"`
+}
+
+// SubaccountUsageDay is a schema of the API.
+type SubaccountUsageDay struct {
+	Day      string `json:"day,omitempty"`
+	Received int64  `json:"received,omitempty"`
+	Sent     int64  `json:"sent,omitempty"`
+}
+
 // SuppressionRow is a schema of the API.
 type SuppressionRow struct {
 	Address     string `json:"address,omitempty"`
@@ -769,9 +822,10 @@ type WebhookEndpointView struct {
 
 // WebhookFilters is a schema of the API.
 type WebhookFilters struct {
-	Domain string `json:"domain,omitempty"`
-	Inbox  string `json:"inbox,omitempty"`
-	Tag    string `json:"tag,omitempty"`
+	Domain        string   `json:"domain,omitempty"`
+	Inbox         string   `json:"inbox,omitempty"`
+	SubaccountIds []string `json:"subaccount_ids,omitempty"`
+	Tag           string   `json:"tag,omitempty"`
 }
 
 // ApikeysService is the API's apikeys operations.
@@ -2882,6 +2936,22 @@ func (s *ProjectService) CreateKey(ctx context.Context, body *ProjectCreateKeyRe
 	return out, err
 }
 
+// ProjectUsageCsvParams are the optional parameters of Project.UsageCsv.
+type ProjectUsageCsvParams struct {
+	Month string
+}
+
+// UsageCsv calls GET /project/usage/subaccounts.csv. Every sub-account's usage in a month, as CSV One row per sub-account and one for your own mail; the emails column adds up to the emails Envelope bills the project for that month. month is YYYY-MM. Scope subaccounts:read.
+func (s *ProjectService) UsageCsv(ctx context.Context, params *ProjectUsageCsvParams) (string, error) {
+	q, h := url.Values{}, map[string]string{}
+	if params != nil {
+		setQuery(q, "month", params.Month)
+	}
+	var out string
+	err := s.t.do(ctx, "GET", "/project/usage/subaccounts.csv", q, h, nil, false, &out, nil)
+	return out, err
+}
+
 // PushService is the API's push operations.
 type PushService struct{ t *transport }
 
@@ -2954,6 +3024,182 @@ func (s *SendingService) Sending(ctx context.Context, params *SendingSendingPara
 	var out any
 	err := s.t.do(ctx, "GET", "/sending", q, h, nil, false, &out, nil)
 	return out, err
+}
+
+// SubaccountsService is the API's subaccounts operations.
+type SubaccountsService struct{ t *transport }
+
+// SubaccountsListParams are the optional parameters of Subaccounts.List.
+type SubaccountsListParams struct {
+	Cursor     string
+	ExternalID string
+	Limit      string
+	Status     string
+}
+
+// List calls GET /subaccounts. List sub-accounts Oldest first; filter by external_id or status (active, suspended); pass meta.nextCursor back as `cursor`. Scope subaccounts:read.
+func (s *SubaccountsService) List(ctx context.Context, params *SubaccountsListParams) (*Page[SubaccountRow], error) {
+	q, h := url.Values{}, map[string]string{}
+	if params != nil {
+		setQuery(q, "cursor", params.Cursor)
+		setQuery(q, "external_id", params.ExternalID)
+		setQuery(q, "limit", params.Limit)
+		setQuery(q, "status", params.Status)
+	}
+	var out Page[SubaccountRow]
+	var meta pageMeta
+	err := s.t.do(ctx, "GET", "/subaccounts", q, h, nil, false, &out.Data, &meta)
+	out.NextCursor = meta.NextCursor
+	return &out, err
+}
+
+// SubaccountsCreateRequest is the body of Subaccounts.Create.
+type SubaccountsCreateRequest struct {
+	ExternalID  string         `json:"externalId,omitempty"`
+	Metadata    map[string]any `json:"metadata,omitempty"`
+	Name        string         `json:"name,omitempty"`
+	NotifyEmail string         `json:"notifyEmail,omitempty"`
+}
+
+// SubaccountsCreateParams are the optional parameters of Subaccounts.Create.
+type SubaccountsCreateParams struct {
+	IdempotencyKey string
+}
+
+// Create calls POST /subaccounts. Create a sub-account A sub-account is one of your own customers: it owns domains (and through them mailboxes, inboxes, messages and events) and has its own keys, limits, usage and suspension. externalId is your id for it, unique in the project (409 conflict). Idempotency-Key replays the same body. Your plan's `subaccounts` allowance caps the count (409 plan_limit). Scope subaccounts:write.
+func (s *SubaccountsService) Create(ctx context.Context, body *SubaccountsCreateRequest, params *SubaccountsCreateParams) (*SubaccountRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	if params != nil {
+		if v := str(params.IdempotencyKey); v != "" {
+			h["Idempotency-Key"] = v
+		}
+	}
+	var out SubaccountRow
+	if err := s.t.do(ctx, "POST", "/subaccounts", q, h, body, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Get calls GET /subaccounts/{id}. Get (by id or externalId) or delete a sub-account Deleting needs the sub-account to have no domains (409 subaccount_not_empty) and revokes its keys. Scopes subaccounts:read, subaccounts:write.
+func (s *SubaccountsService) Get(ctx context.Context, id string) (*SubaccountRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out SubaccountRow
+	if err := s.t.do(ctx, "GET", "/subaccounts/"+url.PathEscape(id), q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SubaccountsUpdateRequest is the body of Subaccounts.Update.
+type SubaccountsUpdateRequest struct {
+	ExternalID  string         `json:"externalId,omitempty"`
+	Metadata    map[string]any `json:"metadata,omitempty"`
+	Name        string         `json:"name,omitempty"`
+	NotifyEmail string         `json:"notifyEmail,omitempty"`
+}
+
+// Update calls PATCH /subaccounts/{id}. Change a sub-account's name, externalId, metadata or notifyEmail Fields left out are kept. Scope subaccounts:write.
+func (s *SubaccountsService) Update(ctx context.Context, id string, body *SubaccountsUpdateRequest) (*SubaccountRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out SubaccountRow
+	if err := s.t.do(ctx, "PATCH", "/subaccounts/"+url.PathEscape(id), q, h, body, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Delete calls DELETE /subaccounts/{id}. Get (by id or externalId) or delete a sub-account Deleting needs the sub-account to have no domains (409 subaccount_not_empty) and revokes its keys. Scopes subaccounts:read, subaccounts:write.
+func (s *SubaccountsService) Delete(ctx context.Context, id string) (*SubaccountRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out SubaccountRow
+	if err := s.t.do(ctx, "DELETE", "/subaccounts/"+url.PathEscape(id), q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SubaccountsCreateKeyRequest is the body of Subaccounts.CreateKey.
+type SubaccountsCreateKeyRequest struct {
+	Mode   string   `json:"mode,omitempty"`
+	Name   string   `json:"name,omitempty"`
+	Scopes []string `json:"scopes,omitempty"`
+}
+
+// SubaccountsCreateKeyParams are the optional parameters of Subaccounts.CreateKey.
+type SubaccountsCreateKeyParams struct {
+	IdempotencyKey string
+}
+
+// CreateKey calls POST /subaccounts/{id}/keys. Make a key for a sub-account The key acts only for this sub-account: other sub-accounts' and your own resources answer 404. Its scopes are a subset of yours, never keys:write or subaccounts:*; it is in your key's mode, revoked with your key and when the sub-account is deleted. It may add domains to its sub-account. The secret is shown once. Scope keys:write or subaccounts:write.
+func (s *SubaccountsService) CreateKey(ctx context.Context, id string, body *SubaccountsCreateKeyRequest, params *SubaccountsCreateKeyParams) (*CreatedAPIKey, error) {
+	q, h := url.Values{}, map[string]string{}
+	if params != nil {
+		if v := str(params.IdempotencyKey); v != "" {
+			h["Idempotency-Key"] = v
+		}
+	}
+	var out CreatedAPIKey
+	if err := s.t.do(ctx, "POST", "/subaccounts/"+url.PathEscape(id)+"/keys", q, h, body, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SubaccountsSetLimitsRequest is the body of Subaccounts.SetLimits.
+type SubaccountsSetLimitsRequest struct {
+	DailyMessages   *int64 `json:"dailyMessages,omitempty"`
+	MaxDomains      *int64 `json:"maxDomains,omitempty"`
+	MaxMailboxes    *int64 `json:"maxMailboxes,omitempty"`
+	MonthlyMessages *int64 `json:"monthlyMessages,omitempty"`
+}
+
+// SetLimits calls PUT /subaccounts/{id}/limits. Set a sub-account's limits maxDomains, maxMailboxes, dailyMessages, monthlyMessages; null is no limit of its own below your plan's. Your plan is checked first, then the sub-account's: creates past a limit answer 409 subaccount_limit, sends 429 limit_reached with Retry-After; subaccount.limit_reached is sent once per limit and period. Its sending ramp and bounce and complaint thresholds are its …
+func (s *SubaccountsService) SetLimits(ctx context.Context, id string, body *SubaccountsSetLimitsRequest) (*SubaccountRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out SubaccountRow
+	if err := s.t.do(ctx, "PUT", "/subaccounts/"+url.PathEscape(id)+"/limits", q, h, body, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Resume calls POST /subaccounts/{id}/resume. Suspend or resume a sub-account Suspending stops every one of its domains on the mail-server (no sending, no receiving) with reason `business`; resuming starts them again. subaccount.suspended / subaccount.resumed follow. Scope subaccounts:write.
+func (s *SubaccountsService) Resume(ctx context.Context, id string) (*SubaccountRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out SubaccountRow
+	if err := s.t.do(ctx, "POST", "/subaccounts/"+url.PathEscape(id)+"/resume", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Suspend calls POST /subaccounts/{id}/suspend. Suspend or resume a sub-account Suspending stops every one of its domains on the mail-server (no sending, no receiving) with reason `business`; resuming starts them again. subaccount.suspended / subaccount.resumed follow. Scope subaccounts:write.
+func (s *SubaccountsService) Suspend(ctx context.Context, id string) (*SubaccountRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out SubaccountRow
+	if err := s.t.do(ctx, "POST", "/subaccounts/"+url.PathEscape(id)+"/suspend", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SubaccountsUsageParams are the optional parameters of Subaccounts.Usage.
+type SubaccountsUsageParams struct {
+	Month string
+}
+
+// Usage calls GET /subaccounts/{id}/usage. A sub-account's usage in a month Billable emails as Envelope bills you for them (each recipient of a live send, each message delivered to an inbox), sent and received per day, and the domains and mailboxes it holds now. month is YYYY-MM (default this month, UTC). Scope subaccounts:read.
+func (s *SubaccountsService) Usage(ctx context.Context, id string, params *SubaccountsUsageParams) (*SubaccountUsage, error) {
+	q, h := url.Values{}, map[string]string{}
+	if params != nil {
+		setQuery(q, "month", params.Month)
+	}
+	var out SubaccountUsage
+	if err := s.t.do(ctx, "GET", "/subaccounts/"+url.PathEscape(id)+"/usage", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // SuppressionsService is the API's suppressions operations.
@@ -3424,6 +3670,7 @@ type Client struct {
 	Project      *ProjectService
 	Push         *PushService
 	Sending      *SendingService
+	Subaccounts  *SubaccountsService
 	Suppressions *SuppressionsService
 	Templates    *TemplatesService
 	Threads      *ThreadsService
@@ -3453,6 +3700,7 @@ func newServices(t *transport) *Client {
 		Project:      &ProjectService{t},
 		Push:         &PushService{t},
 		Sending:      &SendingService{t},
+		Subaccounts:  &SubaccountsService{t},
 		Suppressions: &SuppressionsService{t},
 		Templates:    &TemplatesService{t},
 		Threads:      &ThreadsService{t},
