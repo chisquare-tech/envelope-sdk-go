@@ -29,7 +29,7 @@ const (
 	EventMessageBounced = "message.bounced"
 	// The message could not be sent (for example, every retry was used up).
 	EventMessageFailed = "message.failed"
-	// A recipient marked the message as spam.
+	// A recipient marked the message as spam, reported by their provider's feedback loop. data: recipient, messageId, inboxId, subaccountId, feedbackType (abuse, fraud, virus or other), receivedAt. The recipient is suppressed (complaint) and the complaint counts in the sender's rates.
 	EventMessageComplained = "message.complained"
 	// The message was not sent because a recipient is on the suppression list.
 	EventMessageSuppressed = "message.suppressed"
@@ -53,6 +53,10 @@ const (
 	EventThreadArchived = "thread.archived"
 	// An inbox was created.
 	EventInboxCreated = "inbox.created"
+	// Sending from an inbox was paused: its bounce or complaint rate ran high (data.reason, bounceRate, complaintRate). Its sub-account's other inboxes keep sending. data.resumeAllowed is false after a second pause within 7 days: support resumes it.
+	EventInboxSendingPaused = "inbox.sending_paused"
+	// Sending from a paused inbox was resumed (by you, with POST /v1/inboxes/{id}/sending/resume, or by support).
+	EventInboxSendingResumed = "inbox.sending_resumed"
 	// An inbox's settings changed.
 	EventInboxUpdated = "inbox.updated"
 	// An inbox was deleted.
@@ -485,6 +489,27 @@ type Forwarding struct {
 	To    string `json:"to,omitempty"`
 }
 
+// HostingLimits is a schema of the API.
+type HostingLimits struct {
+	Domains   int64 `json:"domains,omitempty"`
+	Mailboxes int64 `json:"mailboxes,omitempty"`
+}
+
+// InboxHealth is a schema of the API.
+type InboxHealth struct {
+	BounceRate    float64 `json:"bounceRate,omitempty"`
+	Bounced       int64   `json:"bounced,omitempty"`
+	Complained    int64   `json:"complained,omitempty"`
+	ComplaintRate float64 `json:"complaintRate,omitempty"`
+	Delivered     int64   `json:"delivered,omitempty"`
+	PausedAt      string  `json:"pausedAt,omitempty"`
+	Reason        string  `json:"reason,omitempty"`
+	ResumeAllowed bool    `json:"resumeAllowed,omitempty"`
+	SendingPaused bool    `json:"sendingPaused,omitempty"`
+	Sent          int64   `json:"sent,omitempty"`
+	SentToday     int64   `json:"sentToday,omitempty"`
+}
+
 // InboxSettings is a schema of the API.
 type InboxSettings struct {
 	AutoReply     *AutoReply  `json:"autoReply,omitempty"`
@@ -496,14 +521,16 @@ type InboxSettings struct {
 
 // InboxView is a schema of the API.
 type InboxView struct {
-	Address     string `json:"address,omitempty"`
-	CreatedAt   string `json:"createdAt,omitempty"`
-	DisplayName string `json:"displayName,omitempty"`
-	DomainID    string `json:"domainId,omitempty"`
-	ID          string `json:"id,omitempty"`
-	LocalPart   string `json:"localPart,omitempty"`
-	Metadata    any    `json:"metadata,omitempty"`
-	Sandbox     bool   `json:"sandbox,omitempty"`
+	Address     string       `json:"address,omitempty"`
+	CreatedAt   string       `json:"createdAt,omitempty"`
+	DailyLimit  int64        `json:"dailyLimit,omitempty"`
+	DisplayName string       `json:"displayName,omitempty"`
+	DomainID    string       `json:"domainId,omitempty"`
+	Health      *InboxHealth `json:"health,omitempty"`
+	ID          string       `json:"id,omitempty"`
+	LocalPart   string       `json:"localPart,omitempty"`
+	Metadata    any          `json:"metadata,omitempty"`
+	Sandbox     bool         `json:"sandbox,omitempty"`
 }
 
 // IndexRow is a schema of the API.
@@ -536,6 +563,14 @@ type IndexRow struct {
 	TrashedAt       string  `json:"trashedAt,omitempty"`
 	TriageState     string  `json:"triageState,omitempty"`
 	UpdatedAt       string  `json:"updatedAt,omitempty"`
+}
+
+// KeyReach is a schema of the API.
+type KeyReach struct {
+	Derived  bool     `json:"derived,omitempty"`
+	DomainID string   `json:"domainId,omitempty"`
+	ID       string   `json:"id,omitempty"`
+	Scopes   []string `json:"scopes,omitempty"`
 }
 
 // LabelRow is a schema of the API.
@@ -627,6 +662,24 @@ type Policy struct {
 	SpamSensitivity     string `json:"spamSensitivity,omitempty"`
 }
 
+// ProjectSending is a schema of the API.
+type ProjectSending struct {
+	DailyLimit int64  `json:"dailyLimit,omitempty"`
+	PausedAt   string `json:"pausedAt,omitempty"`
+	SentToday  int64  `json:"sentToday,omitempty"`
+	Stage      string `json:"stage,omitempty"`
+}
+
+// ProjectView is a schema of the API.
+type ProjectView struct {
+	ID      string          `json:"id,omitempty"`
+	Key     *KeyReach       `json:"key,omitempty"`
+	Kind    string          `json:"kind,omitempty"`
+	Mode    string          `json:"mode,omitempty"`
+	Sending *ProjectSending `json:"sending,omitempty"`
+	Usage   *Usage          `json:"usage,omitempty"`
+}
+
 // ReadReceiptPrefRow is a schema of the API.
 type ReadReceiptPrefRow struct {
 	Allow     bool   `json:"allow,omitempty"`
@@ -673,6 +726,8 @@ type SubaccountRow struct {
 	MonthlyMessages int64  `json:"monthlyMessages,omitempty"`
 	Name            string `json:"name,omitempty"`
 	NotifyEmail     string `json:"notifyEmail,omitempty"`
+	RampMax         int64  `json:"rampMax,omitempty"`
+	RampStart       int64  `json:"rampStart,omitempty"`
 	Status          string `json:"status,omitempty"`
 	SuspendReason   string `json:"suspendReason,omitempty"`
 	UpdatedAt       string `json:"updatedAt,omitempty"`
@@ -794,6 +849,17 @@ type TrustView struct {
 	International bool   `json:"international,omitempty"`
 	LooksLike     string `json:"looksLike,omitempty"`
 	Verified      bool   `json:"verified,omitempty"`
+}
+
+// Usage is a schema of the API.
+type Usage struct {
+	Domains           int64          `json:"domains,omitempty"`
+	HostedMailboxes   int64          `json:"hostedMailboxes,omitempty"`
+	Inboxes           int64          `json:"inboxes,omitempty"`
+	Limits            *HostingLimits `json:"limits,omitempty"`
+	ReceivedThisMonth int64          `json:"receivedThisMonth,omitempty"`
+	SentThisMonth     int64          `json:"sentThisMonth,omitempty"`
+	Since             string         `json:"since,omitempty"`
 }
 
 // UsernameStatus is a schema of the API.
@@ -1785,13 +1851,14 @@ func (s *InboxesService) List(ctx context.Context, params *InboxesListParams) (*
 
 // InboxesCreateRequest is the body of Inboxes.Create.
 type InboxesCreateRequest struct {
+	DailyLimit  *int64         `json:"dailyLimit,omitempty"`
 	DisplayName string         `json:"displayName,omitempty"`
 	DomainID    string         `json:"domainId,omitempty"`
 	LocalPart   string         `json:"localPart,omitempty"`
 	Metadata    map[string]any `json:"metadata,omitempty"`
 }
 
-// Create calls POST /inboxes. Create an inbox An inbox is an address on one of your domains that the API sends from and receives into. It has no password and cannot be used from a mail app. On the project's sandbox domain it receives only simulated mail (POST /inboxes/{id}/simulate). Scope inboxes:write.
+// Create calls POST /inboxes. Create an inbox An inbox is an address on one of your domains that the API sends from and receives into. It has no password and cannot be used from a mail app. On the project's sandbox domain it receives only simulated mail (POST /inboxes/{id}/simulate). dailyLimit (optional) is its own daily sending limit, checked after the project's and its sub-account's: past it a send answers 429 limit_reac…
 func (s *InboxesService) Create(ctx context.Context, body *InboxesCreateRequest) (*InboxView, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out InboxView
@@ -1815,7 +1882,7 @@ func (s *InboxesService) Bulk(ctx context.Context, body *InboxesBulkRequest) (an
 	return out, err
 }
 
-// Get calls GET /inboxes/{id}. Get (inboxes:read) or delete (inboxes:write) an inbox
+// Get calls GET /inboxes/{id}. Get (inboxes:read) or delete (inboxes:write) an inbox GET returns health: the inbox's last 7 days of sending (sent, delivered, bounced, complained, their rates, sentToday) and whether its sending is paused, with the reason.
 func (s *InboxesService) Get(ctx context.Context, id string) (*InboxView, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out InboxView
@@ -1827,12 +1894,30 @@ func (s *InboxesService) Get(ctx context.Context, id string) (*InboxView, error)
 
 // InboxesUpdateRequest is the body of Inboxes.Update.
 type InboxesUpdateRequest struct {
+	DailyLimit  *int64         `json:"dailyLimit,omitempty"`
 	DisplayName string         `json:"displayName,omitempty"`
 	Metadata    map[string]any `json:"metadata,omitempty"`
 }
 
-// Update calls PATCH /inboxes/{id}. Change an inbox's display name or metadata (inboxes:write)
+// Update calls PUT /inboxes/{id}. Change an inbox's display name, metadata or daily limit (inboxes:write) dailyLimit sets the inbox's own daily sending limit; null removes it.
 func (s *InboxesService) Update(ctx context.Context, id string, body *InboxesUpdateRequest) (*InboxView, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out InboxView
+	if err := s.t.do(ctx, "PUT", "/inboxes/"+url.PathEscape(id), q, h, body, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// InboxesInboxesUpdatePatchInboxesIDRequest is the body of Inboxes.InboxesUpdatePatchInboxesID.
+type InboxesInboxesUpdatePatchInboxesIDRequest struct {
+	DailyLimit  *int64         `json:"dailyLimit,omitempty"`
+	DisplayName string         `json:"displayName,omitempty"`
+	Metadata    map[string]any `json:"metadata,omitempty"`
+}
+
+// InboxesUpdatePatchInboxesID calls PATCH /inboxes/{id}. Change an inbox's display name, metadata or daily limit (inboxes:write) dailyLimit sets the inbox's own daily sending limit; null removes it.
+func (s *InboxesService) InboxesUpdatePatchInboxesID(ctx context.Context, id string, body *InboxesInboxesUpdatePatchInboxesIDRequest) (*InboxView, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out InboxView
 	if err := s.t.do(ctx, "PATCH", "/inboxes/"+url.PathEscape(id), q, h, body, false, &out, nil); err != nil {
@@ -1841,11 +1926,21 @@ func (s *InboxesService) Update(ctx context.Context, id string, body *InboxesUpd
 	return &out, nil
 }
 
-// Delete calls DELETE /inboxes/{id}. Get (inboxes:read) or delete (inboxes:write) an inbox
+// Delete calls DELETE /inboxes/{id}. Get (inboxes:read) or delete (inboxes:write) an inbox GET returns health: the inbox's last 7 days of sending (sent, delivered, bounced, complained, their rates, sentToday) and whether its sending is paused, with the reason.
 func (s *InboxesService) Delete(ctx context.Context, id string) (*InboxView, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out InboxView
 	if err := s.t.do(ctx, "DELETE", "/inboxes/"+url.PathEscape(id), q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ResumeSending calls POST /inboxes/{id}/sending/resume. Resume an inbox's sending An inbox whose bounces or complaints run high is paused (inbox.sending_paused); check its list, then resume it here. A second pause within 7 days answers 403 support_required: support resumes it. Scope inboxes:write.
+func (s *InboxesService) ResumeSending(ctx context.Context, id string) (*InboxView, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out InboxView
+	if err := s.t.do(ctx, "POST", "/inboxes/"+url.PathEscape(id)+"/sending/resume", q, h, nil, false, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -2901,12 +2996,14 @@ func (s *PrivacyService) Trackers(ctx context.Context, params *PrivacyTrackersPa
 // ProjectService is the API's project operations.
 type ProjectService struct{ t *transport }
 
-// Project calls GET /project. Project
-func (s *ProjectService) Project(ctx context.Context) (any, error) {
+// Project calls GET /project. The project Its mode, usage this month, sending (its own daily limit and today's count; staff set a reseller project's limit) and the calling key's reach.
+func (s *ProjectService) Project(ctx context.Context) (*ProjectView, error) {
 	q, h := url.Values{}, map[string]string{}
-	var out any
-	err := s.t.do(ctx, "GET", "/project", q, h, nil, false, &out, nil)
-	return out, err
+	var out ProjectView
+	if err := s.t.do(ctx, "GET", "/project", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // GetBrand calls GET /project/brand. Get, or (POST …/check) check, your brand Your white-label brand: its domain, DKIM selector, DMARC reporting address, notice sender and templates, and the records to publish once under it (mx., spf., imap., smtp., mail., track.). Once they verify (project.brand_verified), your sub-accounts' new domains are made under the brand. It is set in the dashboard (with a fresh authenticator code) and c…
@@ -3182,9 +3279,11 @@ type SubaccountsSetLimitsRequest struct {
 	MaxDomains      *int64 `json:"maxDomains,omitempty"`
 	MaxMailboxes    *int64 `json:"maxMailboxes,omitempty"`
 	MonthlyMessages *int64 `json:"monthlyMessages,omitempty"`
+	RampMax         *int64 `json:"rampMax,omitempty"`
+	RampStart       *int64 `json:"rampStart,omitempty"`
 }
 
-// SetLimits calls PUT /subaccounts/{id}/limits. Set a sub-account's limits maxDomains, maxMailboxes, dailyMessages, monthlyMessages; null is no limit of its own below your plan's. Your plan is checked first, then the sub-account's: creates past a limit answer 409 subaccount_limit, sends 429 limit_reached with Retry-After; subaccount.limit_reached is sent once per limit and period. Its sending ramp and bounce and complaint thresholds are its …
+// SetLimits calls PUT /subaccounts/{id}/limits. Set a sub-account's limits maxDomains, maxMailboxes, dailyMessages, monthlyMessages; null is no limit of its own below your plan's. rampStart is where its daily sending limit starts (between 50 and the project's daily limit), rampMax how far it ramps. Your plan is checked first, then the sub-account's: creates past a limit answer 409 subaccount_limit, sends 429 limit_reached with Retry-After; s…
 func (s *SubaccountsService) SetLimits(ctx context.Context, id string, body *SubaccountsSetLimitsRequest) (*SubaccountRow, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out SubaccountRow
