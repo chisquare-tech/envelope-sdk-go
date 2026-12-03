@@ -1164,22 +1164,22 @@ func (s *DomainsService) Get(ctx context.Context, id string, params *DomainsGetP
 
 // DomainsDeleteParams are the optional parameters of Domains.Delete.
 type DomainsDeleteParams struct {
+	Force   *bool
 	XStepUp string
 }
 
-// Delete calls DELETE /domains/{id}. Get a domain, or (POST …/verify) re-check its DNS
-func (s *DomainsService) Delete(ctx context.Context, id string, params *DomainsDeleteParams) (*DomainView, error) {
+// Delete calls DELETE /domains/{id}. Remove a domain Mail to it and from it stops. A domain that still has mailboxes or inboxes is refused with 409 domain_not_empty unless force=true, which removes them too. A person in the dashboard confirms with a step-up. Scope domains:write.
+func (s *DomainsService) Delete(ctx context.Context, id string, params *DomainsDeleteParams) (any, error) {
 	q, h := url.Values{}, map[string]string{}
 	if params != nil {
+		setQuery(q, "force", params.Force)
 		if v := str(params.XStepUp); v != "" {
 			h["X-Step-Up"] = v
 		}
 	}
-	var out DomainView
-	if err := s.t.do(ctx, "DELETE", "/domains/"+url.PathEscape(id), q, h, nil, false, &out, nil); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	var out any
+	err := s.t.do(ctx, "DELETE", "/domains/"+url.PathEscape(id), q, h, nil, false, &out, nil)
+	return out, err
 }
 
 // DomainsCatchAllRequest is the body of Domains.CatchAll.
@@ -1376,27 +1376,11 @@ func (s *DomainsService) Mailbox(ctx context.Context, id string, mailboxId strin
 	return out, err
 }
 
-// DomainsDeleteMailboxRequest is the body of Domains.DeleteMailbox.
-type DomainsDeleteMailboxRequest struct {
-	DisplayName string `json:"displayName,omitempty"`
-	LocalPart   string `json:"localPart,omitempty"`
-}
-
-// DomainsDeleteMailboxParams are the optional parameters of Domains.DeleteMailbox.
-type DomainsDeleteMailboxParams struct {
-	IdempotencyKey string
-}
-
 // DeleteMailbox calls DELETE /domains/{id}/mailboxes/{mailboxId}. Delete mailbox
-func (s *DomainsService) DeleteMailbox(ctx context.Context, id string, mailboxId string, body *DomainsDeleteMailboxRequest, params *DomainsDeleteMailboxParams) (any, error) {
+func (s *DomainsService) DeleteMailbox(ctx context.Context, id string, mailboxId string) (any, error) {
 	q, h := url.Values{}, map[string]string{}
-	if params != nil {
-		if v := str(params.IdempotencyKey); v != "" {
-			h["Idempotency-Key"] = v
-		}
-	}
 	var out any
-	err := s.t.do(ctx, "DELETE", "/domains/"+url.PathEscape(id)+"/mailboxes/"+url.PathEscape(mailboxId), q, h, body, false, &out, nil)
+	err := s.t.do(ctx, "DELETE", "/domains/"+url.PathEscape(id)+"/mailboxes/"+url.PathEscape(mailboxId), q, h, nil, false, &out, nil)
 	return out, err
 }
 
@@ -1441,18 +1425,13 @@ func (s *DomainsService) CreateCredential(ctx context.Context, id string, mailbo
 	return out, err
 }
 
-// DomainsRevokeCredentialRequest is the body of Domains.RevokeCredential.
-type DomainsRevokeCredentialRequest struct {
-	Label string `json:"label,omitempty"`
-}
-
 // DomainsRevokeCredentialParams are the optional parameters of Domains.RevokeCredential.
 type DomainsRevokeCredentialParams struct {
 	XStepUp string
 }
 
 // RevokeCredential calls DELETE /domains/{id}/mailboxes/{mailboxId}/credentials/{credentialId}. Revoke credential
-func (s *DomainsService) RevokeCredential(ctx context.Context, id string, mailboxId string, credentialId string, body *DomainsRevokeCredentialRequest, params *DomainsRevokeCredentialParams) (any, error) {
+func (s *DomainsService) RevokeCredential(ctx context.Context, id string, mailboxId string, credentialId string, params *DomainsRevokeCredentialParams) (any, error) {
 	q, h := url.Values{}, map[string]string{}
 	if params != nil {
 		if v := str(params.XStepUp); v != "" {
@@ -1460,7 +1439,7 @@ func (s *DomainsService) RevokeCredential(ctx context.Context, id string, mailbo
 		}
 	}
 	var out any
-	err := s.t.do(ctx, "DELETE", "/domains/"+url.PathEscape(id)+"/mailboxes/"+url.PathEscape(mailboxId)+"/credentials/"+url.PathEscape(credentialId), q, h, body, false, &out, nil)
+	err := s.t.do(ctx, "DELETE", "/domains/"+url.PathEscape(id)+"/mailboxes/"+url.PathEscape(mailboxId)+"/credentials/"+url.PathEscape(credentialId), q, h, nil, false, &out, nil)
 	return out, err
 }
 
@@ -3176,6 +3155,7 @@ type SubaccountsCreateKeyRequest struct {
 // SubaccountsCreateKeyParams are the optional parameters of Subaccounts.CreateKey.
 type SubaccountsCreateKeyParams struct {
 	IdempotencyKey string
+	XStepUp        string
 }
 
 // CreateKey calls POST /subaccounts/{id}/keys. Make a key for a sub-account The key acts only for this sub-account: other sub-accounts' and your own resources answer 404. Its scopes are a subset of yours, never keys:write or subaccounts:*; it is in your key's mode, revoked with your key and when the sub-account is deleted. It may add domains to its sub-account. The secret is shown once. Scope keys:write or subaccounts:write.
@@ -3184,6 +3164,9 @@ func (s *SubaccountsService) CreateKey(ctx context.Context, id string, body *Sub
 	if params != nil {
 		if v := str(params.IdempotencyKey); v != "" {
 			h["Idempotency-Key"] = v
+		}
+		if v := str(params.XStepUp); v != "" {
+			h["X-Step-Up"] = v
 		}
 	}
 	var out CreatedAPIKey
