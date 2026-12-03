@@ -1892,15 +1892,15 @@ func (s *InboxesService) Get(ctx context.Context, id string) (*InboxView, error)
 	return &out, nil
 }
 
-// InboxesUpdateRequest is the body of Inboxes.Update.
-type InboxesUpdateRequest struct {
+// InboxesUpdatePutRequest is the body of Inboxes.UpdatePut.
+type InboxesUpdatePutRequest struct {
 	DailyLimit  *int64         `json:"dailyLimit,omitempty"`
 	DisplayName string         `json:"displayName,omitempty"`
 	Metadata    map[string]any `json:"metadata,omitempty"`
 }
 
-// Update calls PUT /inboxes/{id}. Change an inbox's display name, metadata or daily limit (inboxes:write) dailyLimit sets the inbox's own daily sending limit; null removes it.
-func (s *InboxesService) Update(ctx context.Context, id string, body *InboxesUpdateRequest) (*InboxView, error) {
+// UpdatePut calls PUT /inboxes/{id}. Change an inbox's display name, metadata or daily limit (inboxes:write) dailyLimit sets the inbox's own daily sending limit; null removes it.
+func (s *InboxesService) UpdatePut(ctx context.Context, id string, body *InboxesUpdatePutRequest) (*InboxView, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out InboxView
 	if err := s.t.do(ctx, "PUT", "/inboxes/"+url.PathEscape(id), q, h, body, false, &out, nil); err != nil {
@@ -1909,15 +1909,15 @@ func (s *InboxesService) Update(ctx context.Context, id string, body *InboxesUpd
 	return &out, nil
 }
 
-// InboxesInboxesUpdatePatchInboxesIDRequest is the body of Inboxes.InboxesUpdatePatchInboxesID.
-type InboxesInboxesUpdatePatchInboxesIDRequest struct {
+// InboxesUpdateRequest is the body of Inboxes.Update.
+type InboxesUpdateRequest struct {
 	DailyLimit  *int64         `json:"dailyLimit,omitempty"`
 	DisplayName string         `json:"displayName,omitempty"`
 	Metadata    map[string]any `json:"metadata,omitempty"`
 }
 
-// InboxesUpdatePatchInboxesID calls PATCH /inboxes/{id}. Change an inbox's display name, metadata or daily limit (inboxes:write) dailyLimit sets the inbox's own daily sending limit; null removes it.
-func (s *InboxesService) InboxesUpdatePatchInboxesID(ctx context.Context, id string, body *InboxesInboxesUpdatePatchInboxesIDRequest) (*InboxView, error) {
+// Update calls PATCH /inboxes/{id}. Change an inbox's display name, metadata or daily limit (inboxes:write) dailyLimit sets the inbox's own daily sending limit; null removes it.
+func (s *InboxesService) Update(ctx context.Context, id string, body *InboxesUpdateRequest) (*InboxView, error) {
 	q, h := url.Values{}, map[string]string{}
 	var out InboxView
 	if err := s.t.do(ctx, "PATCH", "/inboxes/"+url.PathEscape(id), q, h, body, false, &out, nil); err != nil {
