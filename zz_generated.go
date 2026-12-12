@@ -81,6 +81,8 @@ const (
 	EventDomainVerified = "domain.verified"
 	// A domain was removed.
 	EventDomainDeleted = "domain.deleted"
+	// A domain's metadata or default tracking changed.
+	EventDomainUpdated = "domain.updated"
 	// A hosted domain was suspended: it no longer sends or receives.
 	EventDomainSuspended = "domain.suspended"
 	// A suspended domain was resumed.
@@ -240,9 +242,9 @@ type AutomationInput struct {
 	Actions     []AutomationAction `json:"actions,omitempty"`
 	Conditions  *Condition         `json:"conditions,omitempty"`
 	Description string             `json:"description,omitempty"`
-	Enabled     bool               `json:"enabled,omitempty"`
+	Enabled     *bool              `json:"enabled,omitempty"`
 	Name        string             `json:"name,omitempty"`
-	Priority    int64              `json:"priority,omitempty"`
+	Priority    *int64             `json:"priority,omitempty"`
 	Trigger     string             `json:"trigger,omitempty"`
 }
 
@@ -273,14 +275,14 @@ type BatchMessage struct {
 	InReplyTo      string            `json:"inReplyTo,omitempty"`
 	Locale         string            `json:"locale,omitempty"`
 	SendAt         string            `json:"sendAt,omitempty"`
-	Signature      bool              `json:"signature,omitempty"`
+	Signature      *bool             `json:"signature,omitempty"`
 	Subject        string            `json:"subject,omitempty"`
 	TemplateID     string            `json:"templateId,omitempty"`
 	Text           string            `json:"text,omitempty"`
 	ThreadID       string            `json:"threadId,omitempty"`
 	To             []string          `json:"to,omitempty"`
-	TrackClicks    bool              `json:"trackClicks,omitempty"`
-	TrackOpens     bool              `json:"trackOpens,omitempty"`
+	TrackClicks    *bool             `json:"trackClicks,omitempty"`
+	TrackOpens     *bool             `json:"trackOpens,omitempty"`
 	Variables      map[string]any    `json:"variables,omitempty"`
 }
 
@@ -418,27 +420,41 @@ type DNSRecord struct {
 	Value    string `json:"value,omitempty"`
 }
 
+// DomainTracking is a schema of the API.
+type DomainTracking struct {
+	Clicks bool `json:"clicks,omitempty"`
+	Opens  bool `json:"opens,omitempty"`
+}
+
+// DomainTrackingPatch is a schema of the API.
+type DomainTrackingPatch struct {
+	Clicks *bool `json:"clicks,omitempty"`
+	Opens  *bool `json:"opens,omitempty"`
+}
+
 // DomainView is a schema of the API.
 type DomainView struct {
-	CatchAllInboxID  string      `json:"catchAllInboxId,omitempty"`
-	CreatedAt        string      `json:"createdAt,omitempty"`
-	DKIMRotatedAt    string      `json:"dkimRotatedAt,omitempty"`
-	DKIMSelector     string      `json:"dkimSelector,omitempty"`
-	DKIMSelectorNext string      `json:"dkimSelectorNext,omitempty"`
-	DNSRecords       []DNSRecord `json:"dnsRecords,omitempty"`
-	Domain           string      `json:"domain,omitempty"`
-	ID               string      `json:"id,omitempty"`
-	LastCheckedAt    string      `json:"lastCheckedAt,omitempty"`
-	Managed          bool        `json:"managed,omitempty"`
-	MovedTo          string      `json:"movedTo,omitempty"`
-	ReceivingReady   bool        `json:"receivingReady,omitempty"`
-	Region           string      `json:"region,omitempty"`
-	SendingReady     bool        `json:"sendingReady,omitempty"`
-	Status           string      `json:"status,omitempty"`
-	SubaccountID     string      `json:"subaccountId,omitempty"`
-	SuspendedAt      string      `json:"suspendedAt,omitempty"`
-	VerifiedAt       string      `json:"verifiedAt,omitempty"`
-	WorkspaceID      string      `json:"workspaceId,omitempty"`
+	CatchAllInboxID  string          `json:"catchAllInboxId,omitempty"`
+	CreatedAt        string          `json:"createdAt,omitempty"`
+	DKIMRotatedAt    string          `json:"dkimRotatedAt,omitempty"`
+	DKIMSelector     string          `json:"dkimSelector,omitempty"`
+	DKIMSelectorNext string          `json:"dkimSelectorNext,omitempty"`
+	DNSRecords       []DNSRecord     `json:"dnsRecords,omitempty"`
+	Domain           string          `json:"domain,omitempty"`
+	ID               string          `json:"id,omitempty"`
+	LastCheckedAt    string          `json:"lastCheckedAt,omitempty"`
+	Managed          bool            `json:"managed,omitempty"`
+	Metadata         any             `json:"metadata,omitempty"`
+	MovedTo          string          `json:"movedTo,omitempty"`
+	ReceivingReady   bool            `json:"receivingReady,omitempty"`
+	Region           string          `json:"region,omitempty"`
+	SendingReady     bool            `json:"sendingReady,omitempty"`
+	Status           string          `json:"status,omitempty"`
+	SubaccountID     string          `json:"subaccountId,omitempty"`
+	SuspendedAt      string          `json:"suspendedAt,omitempty"`
+	Tracking         *DomainTracking `json:"tracking,omitempty"`
+	VerifiedAt       string          `json:"verifiedAt,omitempty"`
+	WorkspaceID      string          `json:"workspaceId,omitempty"`
 }
 
 // DryRunEvent is a schema of the API.
@@ -466,7 +482,7 @@ type EventRow struct {
 
 // FolderChoice is a schema of the API.
 type FolderChoice struct {
-	Exclude    bool   `json:"exclude,omitempty"`
+	Exclude    *bool  `json:"exclude,omitempty"`
 	SourcePath string `json:"sourcePath,omitempty"`
 	SourceUser string `json:"sourceUser,omitempty"`
 	Target     string `json:"target,omitempty"`
@@ -555,6 +571,7 @@ type IndexRow struct {
 	SizeBytes       int64   `json:"sizeBytes,omitempty"`
 	SpamScore       float64 `json:"spamScore,omitempty"`
 	Starred         bool    `json:"starred,omitempty"`
+	Status          string  `json:"status,omitempty"`
 	Subject         string  `json:"subject,omitempty"`
 	SurfacedAt      string  `json:"surfacedAt,omitempty"`
 	Tag             string  `json:"tag,omitempty"`
@@ -642,9 +659,9 @@ type ParsedAttachment struct {
 
 // PersonChoice is a schema of the API.
 type PersonChoice struct {
-	Cohort          int64  `json:"cohort,omitempty"`
+	Cohort          *int64 `json:"cohort,omitempty"`
 	DeliveryEmail   string `json:"deliveryEmail,omitempty"`
-	Include         bool   `json:"include,omitempty"`
+	Include         *bool  `json:"include,omitempty"`
 	SourceUser      string `json:"sourceUser,omitempty"`
 	TargetLocalPart string `json:"targetLocalPart,omitempty"`
 }
@@ -672,12 +689,13 @@ type ProjectSending struct {
 
 // ProjectView is a schema of the API.
 type ProjectView struct {
-	ID      string          `json:"id,omitempty"`
-	Key     *KeyReach       `json:"key,omitempty"`
-	Kind    string          `json:"kind,omitempty"`
-	Mode    string          `json:"mode,omitempty"`
-	Sending *ProjectSending `json:"sending,omitempty"`
-	Usage   *Usage          `json:"usage,omitempty"`
+	ID       string          `json:"id,omitempty"`
+	Key      *KeyReach       `json:"key,omitempty"`
+	Kind     string          `json:"kind,omitempty"`
+	Mode     string          `json:"mode,omitempty"`
+	Sending  *ProjectSending `json:"sending,omitempty"`
+	TestMode *TestModeUse    `json:"testMode,omitempty"`
+	Usage    *Usage          `json:"usage,omitempty"`
 }
 
 // ReadReceiptPrefRow is a schema of the API.
@@ -806,6 +824,12 @@ type TemplateView struct {
 	UpdatedAt      string                    `json:"updatedAt,omitempty"`
 	Variables      []TemplateVariable        `json:"variables,omitempty"`
 	VariablesUsed  []string                  `json:"variablesUsed,omitempty"`
+}
+
+// TestModeUse is a schema of the API.
+type TestModeUse struct {
+	CapturedToday int64 `json:"capturedToday,omitempty"`
+	DailyCap      int64 `json:"dailyCap,omitempty"`
 }
 
 // ThreadView is a schema of the API.
@@ -1223,6 +1247,22 @@ func (s *DomainsService) Get(ctx context.Context, id string, params *DomainsGetP
 	}
 	var out DomainView
 	if err := s.t.do(ctx, "GET", "/domains/"+url.PathEscape(id), q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DomainsUpdateRequest is the body of Domains.Update.
+type DomainsUpdateRequest struct {
+	Metadata map[string]any       `json:"metadata,omitempty"`
+	Tracking *DomainTrackingPatch `json:"tracking,omitempty"`
+}
+
+// Update calls PATCH /domains/{id}. Update a domain's metadata or default tracking metadata (your own key-values, at most 4 KB) replaces the domain's. tracking.opens and tracking.clicks set what a send from this domain does when it leaves trackOpens or trackClicks out; a field left out stays as it is, and both start off. Emits domain.updated. Scope domains:write.
+func (s *DomainsService) Update(ctx context.Context, id string, body *DomainsUpdateRequest) (*DomainView, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out DomainView
+	if err := s.t.do(ctx, "PATCH", "/domains/"+url.PathEscape(id), q, h, body, false, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
