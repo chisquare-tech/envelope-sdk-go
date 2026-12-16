@@ -191,6 +191,21 @@ type APIKeyRow struct {
 	WorkspaceID  string `json:"workspaceId,omitempty"`
 }
 
+// APIRequest is a schema of the API.
+type APIRequest struct {
+	CreatedAt    string `json:"createdAt,omitempty"`
+	DurationMs   int64  `json:"durationMs,omitempty"`
+	ErrorCode    string `json:"errorCode,omitempty"`
+	ID           string `json:"id,omitempty"`
+	KeyID        string `json:"keyId,omitempty"`
+	Method       string `json:"method,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	ResourceID   string `json:"resourceId,omitempty"`
+	Route        string `json:"route,omitempty"`
+	Status       int64  `json:"status,omitempty"`
+	SubaccountID string `json:"subaccountId,omitempty"`
+}
+
 // AliasView is a schema of the API.
 type AliasView struct {
 	Address        string `json:"address,omitempty"`
@@ -577,6 +592,7 @@ type IndexRow struct {
 	Tag             string  `json:"tag,omitempty"`
 	ThreadID        string  `json:"threadId,omitempty"`
 	To              any     `json:"to,omitempty"`
+	TrackersBlocked int64   `json:"trackersBlocked,omitempty"`
 	TrashedAt       string  `json:"trashedAt,omitempty"`
 	TriageState     string  `json:"triageState,omitempty"`
 	UpdatedAt       string  `json:"updatedAt,omitempty"`
@@ -677,6 +693,12 @@ type Policy struct {
 	RetentionDays       int64  `json:"retentionDays,omitempty"`
 	SendLimitPerDay     int64  `json:"sendLimitPerDay,omitempty"`
 	SpamSensitivity     string `json:"spamSensitivity,omitempty"`
+}
+
+// ProjectSearchResult is a schema of the API.
+type ProjectSearchResult struct {
+	Events   []EventRow `json:"events,omitempty"`
+	Messages []IndexRow `json:"messages,omitempty"`
 }
 
 // ProjectSending is a schema of the API.
@@ -2098,6 +2120,39 @@ func (s *LabelsService) Delete(ctx context.Context, id string) (any, error) {
 	return out, err
 }
 
+// LogsService is the API's logs operations.
+type LogsService struct{ t *transport }
+
+// LogsLogsParams are the optional parameters of Logs.Logs.
+type LogsLogsParams struct {
+	Cursor string
+	Key    string
+	Limit  *int64
+	Method string
+	Since  string
+	Status string
+	Until  string
+}
+
+// Logs calls GET /logs. List the requests your API keys made Newest first, kept 30 days: method, route (ids as placeholders, the first id in resourceId), status, error code and duration. Never bodies, headers, query strings or addresses; the dashboard's own requests are not recorded. Filter by status (2xx, 4xx, 5xx), method, key id and time (RFC 3339). Pass meta.nextCursor back as `cursor`. Scope logs:read.
+func (s *LogsService) Logs(ctx context.Context, params *LogsLogsParams) (*Page[APIRequest], error) {
+	q, h := url.Values{}, map[string]string{}
+	if params != nil {
+		setQuery(q, "cursor", params.Cursor)
+		setQuery(q, "key", params.Key)
+		setQuery(q, "limit", params.Limit)
+		setQuery(q, "method", params.Method)
+		setQuery(q, "since", params.Since)
+		setQuery(q, "status", params.Status)
+		setQuery(q, "until", params.Until)
+	}
+	var out Page[APIRequest]
+	var meta pageMeta
+	err := s.t.do(ctx, "GET", "/logs", q, h, nil, false, &out.Data, &meta)
+	out.NextCursor = meta.NextCursor
+	return &out, err
+}
+
 // MailAppsService is the API's mail-apps operations.
 type MailAppsService struct{ t *transport }
 
@@ -3154,6 +3209,27 @@ func (s *PushService) Unsubscribe(ctx context.Context, body *PushUnsubscribeRequ
 	return out, err
 }
 
+// SearchService is the API's search operations.
+type SearchService struct{ t *transport }
+
+// SearchSearchParams are the optional parameters of Search.Search.
+type SearchSearchParams struct {
+	Q string
+}
+
+// Search calls GET /search. Search the project's messages and events One box, newest first, up to 10 of each: a message or event id finds it; an address finds messages from or to it and events for that recipient; an event type (message.bounced) lists those events; other text matches message subjects. Messages need scope messages:read, events events:read; a key with one sees that part only.
+func (s *SearchService) Search(ctx context.Context, params *SearchSearchParams) (*ProjectSearchResult, error) {
+	q, h := url.Values{}, map[string]string{}
+	if params != nil {
+		setQuery(q, "q", params.Q)
+	}
+	var out ProjectSearchResult
+	if err := s.t.do(ctx, "GET", "/search", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // SendingService is the API's sending operations.
 type SendingService struct{ t *transport }
 
@@ -3829,6 +3905,7 @@ type Client struct {
 	Inbox        *InboxService
 	Inboxes      *InboxesService
 	Labels       *LabelsService
+	Logs         *LogsService
 	MailApps     *MailAppsService
 	Mailboxes    *MailboxesService
 	Messages     *MessagesService
@@ -3838,6 +3915,7 @@ type Client struct {
 	Privacy      *PrivacyService
 	Project      *ProjectService
 	Push         *PushService
+	Search       *SearchService
 	Sending      *SendingService
 	Subaccounts  *SubaccountsService
 	Suppressions *SuppressionsService
@@ -3859,6 +3937,7 @@ func newServices(t *transport) *Client {
 		Inbox:        &InboxService{t},
 		Inboxes:      &InboxesService{t},
 		Labels:       &LabelsService{t},
+		Logs:         &LogsService{t},
 		MailApps:     &MailAppsService{t},
 		Mailboxes:    &MailboxesService{t},
 		Messages:     &MessagesService{t},
@@ -3868,6 +3947,7 @@ func newServices(t *transport) *Client {
 		Privacy:      &PrivacyService{t},
 		Project:      &ProjectService{t},
 		Push:         &PushService{t},
+		Search:       &SearchService{t},
 		Sending:      &SendingService{t},
 		Subaccounts:  &SubaccountsService{t},
 		Suppressions: &SuppressionsService{t},
