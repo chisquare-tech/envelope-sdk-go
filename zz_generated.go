@@ -51,6 +51,8 @@ const (
 	EventThreadUpdated = "thread.updated"
 	// A conversation was archived.
 	EventThreadArchived = "thread.archived"
+	// An erasure finished (POST /v1/privacy/erasures): the address's messages are deleted and it is redacted everywhere in the scope (data.erasureId, data.counts). The address is never in the event.
+	EventPrivacyErasureCompleted = "privacy.erasure_completed"
 	// An inbox was created.
 	EventInboxCreated = "inbox.created"
 	// Sending from an inbox was paused: its bounce or complaint rate ran high (data.reason, bounceRate, complaintRate). Its sub-account's other inboxes keep sending. data.resumeAllowed is false after a second pause within 7 days: support resumes it.
@@ -476,6 +478,17 @@ type DomainView struct {
 type DryRunEvent struct {
 	Data map[string]any `json:"data,omitempty"`
 	Type string         `json:"type,omitempty"`
+}
+
+// ErasureRow is a schema of the API.
+type ErasureRow struct {
+	CompletedAt  string `json:"completedAt,omitempty"`
+	Counts       any    `json:"counts,omitempty"`
+	CreatedAt    string `json:"createdAt,omitempty"`
+	Error        string `json:"error,omitempty"`
+	ID           string `json:"id,omitempty"`
+	Status       string `json:"status,omitempty"`
+	SubaccountID string `json:"subaccountId,omitempty"`
 }
 
 // EventRow is a schema of the API.
@@ -3014,6 +3027,31 @@ func (s *PrivacyService) ReviveAlias(ctx context.Context, id string) (*AliasView
 	q, h := url.Values{}, map[string]string{}
 	var out AliasView
 	if err := s.t.do(ctx, "POST", "/privacy/aliases/"+url.PathEscape(id)+"/revive", q, h, nil, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PrivacyCreateErasureRequest is the body of Privacy.CreateErasure.
+type PrivacyCreateErasureRequest struct {
+	Email string `json:"email,omitempty"`
+}
+
+// CreateErasure calls POST /privacy/erasures. Erase one person's data Starts erasing an email address from the project, or from the sub-account named by Envelope-Subaccount (a project's erasure covers its sub-accounts). In that scope the messages sent to or received from the address are deleted, including the stored copies of inbox mail, its drafts, test-mode captures and queued sends; the address leaves threads and is redacted in events a…
+func (s *PrivacyService) CreateErasure(ctx context.Context, body *PrivacyCreateErasureRequest) (*ErasureRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out ErasureRow
+	if err := s.t.do(ctx, "POST", "/privacy/erasures", q, h, body, false, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetErasure calls GET /privacy/erasures/{id}. Get an erasure status is pending, running, completed or failed; counts says what was removed or redacted. Needs the privacy:write scope.
+func (s *PrivacyService) GetErasure(ctx context.Context, id string) (*ErasureRow, error) {
+	q, h := url.Values{}, map[string]string{}
+	var out ErasureRow
+	if err := s.t.do(ctx, "GET", "/privacy/erasures/"+url.PathEscape(id), q, h, nil, false, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
